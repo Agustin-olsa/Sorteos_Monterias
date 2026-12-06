@@ -155,8 +155,12 @@ function pintaArm(){
   $('#bSig1').style.display=S.armadas.length?'':'none';
 }
 $('#bGen').onclick=()=>{const n=+$('#nArm').value;if(!n||n<1)return msg('#m1','Indica cuántas armadas habrá (mínimo 1).');
-  const ant=S.armadas;S.armadas=Array.from({length:n},(_,i)=>ant[i]||10);const pa=S.prm||[];S.prm=Array.from({length:n},(_,i)=>!!pa[i]);S.resA=S.resP=null;msg('#m1','');pintaArm();};
-$('#armGrid').oninput=e=>{const t=e.target;if(t.dataset.p!==undefined){S.prm=S.prm||[];S.prm[+t.dataset.p]=t.checked;}else if(t.dataset.i!==undefined)S.armadas[+t.dataset.i]=+t.value;};
+  S.nombre=$('#nombre').value.trim();const ant=S.armadas;S.armadas=Array.from({length:n},(_,i)=>ant[i]||10);const pa=S.prm||[];S.prm=Array.from({length:n},(_,i)=>!!pa[i]);S.resA=S.resP=null;msg('#m1','');pintaArm();};
+$('#armGrid').oninput=e=>{const t=e.target;
+  if(t.dataset.p!==undefined){const i=+t.dataset.p;S.prm=S.prm||[];S.prm[i]=t.checked;if(S.resA&&S.resA[i])S.resA[i].prm=t.checked;}
+  else if(t.dataset.i!==undefined){const i=+t.dataset.i,v=+t.value;S.armadas[i]=v;if(S.resA&&S.resA[i]&&v>=2)S.resA[i].puestos=v;}
+  else return;
+  S.resP=null;guardar();pintaRes();};
 $('#bSig1').onclick=()=>{S.nombre=$('#nombre').value.trim();
   if(!S.nombre)return msg('#m1','Escribe el nombre de la montería.');
   if(S.armadas.some(p=>!(p>=2)))return msg('#m1','Cada armada necesita al menos 2 puestos. Revisa los números.');
