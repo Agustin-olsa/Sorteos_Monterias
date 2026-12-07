@@ -85,6 +85,7 @@ tr:nth-child(even) td{background:#f9faf8}
 body.lector #s1 .row,body.lector #armGrid,body.lector #bSig1,body.lector #s1>p.help,body.lector #bGuardar,body.lector #bBorrar,body.lector #bNueva,
 body.lector #uiPost,body.lector #bSorA,body.lector #m2,body.lector #uiSoc,body.lector #prmPanel,body.lector #fincaPanel,body.lector #bSorP,body.lector #m3,
 body.lector #s2>p.help,body.lector #s3>p.help,body.lector [data-lock]{display:none!important}
+.wabtn{float:right;background:rgba(255,255,255,.18);color:#fff;border:0;border-radius:8px;padding:2px 8px;cursor:pointer;font-size:1rem;margin-left:8px}
 </style>
 </head>
 <body>
@@ -245,7 +246,7 @@ $('#bSorA').onclick=()=>{
   const sel=azar(S.postores).slice(0,S.armadas.length);
   S.resA=S.armadas.map((p,i)=>({armada:i+1,puestos:p,prm:!!(S.prm||[])[i],socio:sel[i]}));S.resP=null;S.fechaA=new Date().toISOString();S.fechaP=null;msg('#m2','');guardar();pintaRes();};
 const meta=t=>{const lock=t=='A'?S.lockA:S.lockP,f=t=='A'?S.fechaA:S.fechaP;
-  return `<div class="meta"><span>🕒 Sorteo realizado el ${fmtF(f)||'—'}</span>${lock?'<b class="tag" style="background:#d6e8e2;color:#1f5b4c">🔒 Bloqueado</b>':''}<button class="btn alt" data-lock="${t}">${lock?'🔓 Desbloquear':'🔒 Bloquear resultado'}</button><button class="btn alt" data-pres="${t}">▶ Modo presentación</button></div>`;};
+  return `<div class="meta"><span>🕒 Sorteo realizado el ${fmtF(f)||'—'}</span>${lock?'<b class="tag" style="background:#d6e8e2;color:#1f5b4c">🔒 Bloqueado</b>':''}<button class="btn alt" data-lock="${t}">${lock?'🔓 Desbloquear':'🔒 Bloquear resultado'}</button><button class="btn alt" data-pres="${t}">▶ Modo presentación</button><button class="btn alt" data-xl="${t}">⬇ Excel</button>${t=='P'?'<button class="btn alt" data-pdfarm="1">⬇ PDF por armada</button>':''}<button class="btn alt" data-wa="${t}">📲 WhatsApp</button></div>`;};
 function pintaRes(){
   pintaPRM();pintaFincas();
   $('#resA').innerHTML=S.resA?`<div class="res-h"><h2>Resultado: postores por armada</h2><button class="btn" id="pdfA">⬇ Exportar PDF</button></div>${meta('A')}
@@ -256,7 +257,7 @@ function pintaRes(){
   ${S.resP.vaciosPRM?`<div class="msg">Quedan ${S.resP.vaciosPRM} puestos PRM sin asignar: elige el socio a mano en el panel PRM o marca más socios como PRM.</div>`:''}
   ${(S.resP.avisos||[]).map(t=>`<div class="msg">${esc(t)}</div>`).join('')}
   ${S.resP.vacios?`<div class="msg">Quedan ${S.resP.vacios} puestos sin asignar por falta de socios${S.resP.resumen?`: hay ${S.resP.resumen.slots} puestos por sortear y solo ${S.resP.resumen.disp} socios disponibles (${S.resP.resumen.lista} en la lista, ${S.resP.resumen.post} excluidos por ser postores, ${S.resP.resumen.fin} en puestos de finca)`:''}.</div>`:''}
-  <div class="cards">${S.resP.armadas.map(a=>`<div class="card"><h3>Armada ${a.armada}${a.prm?' <span class="tag" style="display:inline">♿ PRM</span>':''}<span>Postor: ${esc(a.postor.nombre)}</span></h3><table>${a.filas.map((f,i)=>`<tr class="${i==a.filas.length-1?'post':''}"><td>${i+1}</td><td>${f?esc(f.nombre)+' <small>('+esc(f.num)+')</small>':'<i style="color:#999">'+(a.prm&&i==0?'— libre (PRM) —':'— libre —')+'</i>'}${a.prm&&i==0?' <span class="tag">♿ PRM</span>':''}${(a.fin||[]).includes(i+1)?' <span class="tag">Finca</span>':''}${i==a.filas.length-1?' · postor':''}</td></tr>`).join('')}</table></div>`).join('')}</div>`:'';
+  <div class="cards">${S.resP.armadas.map(a=>`<div class="card"><h3><button class="wabtn" data-war="${a.armada}" title="Enviar esta armada por WhatsApp" aria-label="Enviar esta armada por WhatsApp">📲</button>Armada ${a.armada}${a.prm?' <span class="tag" style="display:inline">♿ PRM</span>':''}<span>Postor: ${esc(a.postor.nombre)}</span></h3><table>${a.filas.map((f,i)=>`<tr class="${i==a.filas.length-1?'post':''}"><td>${i+1}</td><td>${f?esc(f.nombre)+' <small>('+esc(f.num)+')</small>':'<i style="color:#999">'+(a.prm&&i==0?'— libre (PRM) —':'— libre —')+'</i>'}${a.prm&&i==0?' <span class="tag">♿ PRM</span>':''}${(a.fin||[]).includes(i+1)?' <span class="tag">Finca</span>':''}${i==a.filas.length-1?' · postor':''}</td></tr>`).join('')}</table></div>`).join('')}</div>`:'';
   if(S.resP)$('#pdfP').onclick=()=>pdf('Sorteo de puestos',['Armada','Puesto','Nº socio','Socio'],
     S.resP.armadas.flatMap(a=>a.filas.map((f,i)=>[a.armada+(a.prm?' (PRM)':''),i+1,f?f.num:'',(f?f.nombre:'— libre —')+(a.prm&&i==0?' (PRM)':'')+((a.fin||[]).includes(i+1)?' (finca)':'')+(i==a.filas.length-1?' (postor)':'')])),'sorteo-puestos-'+S.nombre,r=>String(r[3]).endsWith('(postor)'),[S.fechaP,S.lockP]);
   document.querySelectorAll('[data-lock]').forEach(b=>b.onclick=()=>{const k=b.dataset.lock=='A'?'lockA':'lockP';
@@ -264,7 +265,36 @@ function pintaRes(){
     else{if(!confirm('¿Bloquear el resultado? No se podrá repetir el sorteo ni cambiar los datos hasta que lo desbloquees.'))return;S[k]=true;}
     guardar();pintaRes();});
   document.querySelectorAll('[data-pres]').forEach(b=>b.onclick=()=>presentar(b.dataset.pres));
+  document.querySelectorAll('[data-xl]').forEach(b=>b.onclick=excel);
+  document.querySelectorAll('[data-wa]').forEach(b=>b.onclick=()=>wa(b.dataset.wa=='A'?textoA():textoP()));
+  document.querySelectorAll('[data-war]').forEach(b=>b.onclick=()=>{const a=S.resP.armadas.find(x=>x.armada==b.dataset.war);if(a)wa(textoArmada(a));});
+  const pa=document.querySelector('[data-pdfarm]');if(pa)pa.onclick=pdfArmadas;
 }
+
+/* Exportar: Excel, PDF por armada y WhatsApp */
+const tipoP=(a,i)=>i==a.filas.length-1?'Postor':!a.filas[i]?'Libre'+(a.prm&&i==0?' (PRM)':''):a.prm&&i==0?'PRM':(a.fin||[]).includes(i+1)?'Finca':'Sorteo';
+const nomArch=t=>String(t||'montería').replace(/[\\/:*?"<>|]+/g,'-').trim();
+function excel(){if(typeof XLSX==='undefined')return alert('No se ha podido cargar la librería de Excel. Comprueba la conexión.');
+  const wb=XLSX.utils.book_new(),add=(n,rows,w)=>{const ws=XLSX.utils.aoa_to_sheet(rows);ws['!cols']=w.map(x=>({wch:x}));XLSX.utils.book_append_sheet(wb,ws,n);};
+  add('Resumen',[['Montería',S.nombre],['Sorteo de armadas',fmtF(S.fechaA)||'—'],['Sorteo de puestos',fmtF(S.fechaP)||'—'],['Nº de armadas',S.armadas.length],['Nº de puestos',S.armadas.reduce((t,x)=>t+x,0)]],[22,40]);
+  if(S.resA)add('Armadas',[['Armada','Puestos','PRM','Nº socio','Postor'],...S.resA.map(r=>[r.armada,r.puestos,r.prm?'Sí':'',r.socio.num,r.socio.nombre])],[9,9,6,10,38]);
+  if(S.resP)add('Puestos',[['Armada','Puesto','Nº socio','Socio','Tipo'],...S.resP.armadas.flatMap(a=>a.filas.map((f,i)=>[a.armada,i+1,f?f.num:'',f?f.nombre:'',tipoP(a,i)]))],[9,8,10,38,14]);
+  XLSX.writeFile(wb,'sorteo-'+nomArch(S.nombre)+'.xlsx');}
+function pdfArmadas(){if(!S.resP)return;const d=new jspdf.jsPDF();
+  S.resP.armadas.forEach((a,k)=>{if(k)d.addPage();
+    d.addImage(LOGO,'PNG',165,8,30,30);d.setTextColor(31,53,102);d.setFontSize(22);d.text('Armada '+a.armada+(a.prm?' (PRM)':''),14,22);
+    d.setFontSize(12);d.setTextColor(60);d.text('Montería: '+S.nombre,14,32);d.text('Postor: '+a.postor.nombre+' (nº '+a.postor.num+')',14,39);
+    if(S.fechaP)d.text('Sorteo realizado el '+fmtF(S.fechaP),14,46);
+    d.autoTable({startY:56,head:[['Puesto','Nº socio','Socio','Observaciones']],body:a.filas.map((f,i)=>[i+1,f?f.num:'',f?f.nombre:'— libre —',tipoP(a,i).replace('Sorteo','').replace('Libre','').trim()]),
+      headStyles:{fillColor:[31,53,102]},styles:{fontSize:12,cellPadding:3.5},
+      didParseCell:x=>{if(x.section=='body'&&x.row.index==a.filas.length-1){x.cell.styles.fillColor=[230,240,237];x.cell.styles.fontStyle='bold';}}});
+    d.setFontSize(9);d.setTextColor(120);d.text('Agrupación Local Cazadores Guadalupe',14,287);});
+  d.save('armadas-'+nomArch(S.nombre)+'.pdf');}
+const textoA=()=>`*Sorteo de armadas · ${S.nombre}*\n_${fmtF(S.fechaA)}_\n\n`+S.resA.map(r=>`*Armada ${r.armada}*${r.prm?' (PRM)':''} · ${r.puestos} puestos\nPostor: ${r.socio.nombre} (${r.socio.num})`).join('\n\n');
+const textoArmada=a=>`*Armada ${a.armada}${a.prm?' (PRM)':''} · ${S.nombre}*\nPostor: ${a.postor.nombre}\n`+a.filas.map((f,i)=>`${i+1}. ${f?f.nombre+' ('+f.num+')':'— libre —'}${i==a.filas.length-1?' · postor':a.prm&&i==0?' · PRM':(a.fin||[]).includes(i+1)?' · finca':''}`).join('\n');
+const textoP=()=>`*Sorteo de puestos · ${S.nombre}*\n_${fmtF(S.fechaP)}_\n\n`+S.resP.armadas.map(textoArmada).join('\n\n');
+function wa(t){if(t.length>5500){(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>alert('El texto es muy largo para el enlace de WhatsApp. Lo he copiado: abre WhatsApp y pégalo.')).catch(()=>alert('El texto es muy largo para enviarlo por WhatsApp. Usa el envío por armada (📲 en cada tarjeta) o el PDF.'));return;}
+  window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank');}
 
 /* Modo presentación: revelar armada por armada */
 let pItems=[],pTipo='',pI=-1,pRoll=0;
