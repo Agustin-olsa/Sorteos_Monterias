@@ -191,7 +191,7 @@ function listaUI(key,el,okFn){
         if(/^\D+$/.test(num)){const c=r.findIndex(c=>/prm|pmr|movilidad/i.test(String(c)));if(c>=0)prmCol=c;return;}
         const prm=conPRM&&(prmCol>=0?M.test(clean(r[prmCol])):r.slice(1).some(c=>M.test(clean(c))));
         const partes=r.slice(1).map((c,i)=>i+1===prmCol?'':clean(c)).filter(c=>c&&!M.test(c));
-        const nombre=partes.length>1?partes.slice(0,-1).join(' ')+', '+partes[partes.length-1]:(partes[0]||'');
+        const nombre=(partes.length>1?partes.slice(0,-1).join(' ')+', '+partes[partes.length-1]:(partes[0]||'')).replace(/[\s.,;]+$/,'');
         if(add(num,nombre,prm)){n++;if(prm)np++;}});
       msg(okFn,n?`Se han cargado ${n} socios${np?` (${np} con PRM)`:''}.`:'No se encontraron socios nuevos en el fichero.',n>0);
       reset();guardar();pinta();pintaRes();}catch(err){msg(okFn,'No se pudo leer el fichero. Comprueba que es un Excel válido.');}
@@ -223,7 +223,8 @@ function pintaRes(){
   $('#resP').innerHTML=S.resP?`<div class="res-h"><h2>Resultado: puestos</h2><button class="btn" id="pdfP">⬇ Exportar PDF</button></div>
   ${S.resP.reserva.length?`<div class="msg">Sin puesto (reservas): ${S.resP.reserva.map(s=>esc(s.num+' '+s.nombre)).join(' · ')}</div>`:''}
   ${S.resP.vaciosPRM?`<div class="msg">Quedan ${S.resP.vaciosPRM} puestos PRM sin asignar: elige el socio a mano en el panel PRM o marca más socios como PRM.</div>`:''}
-  ${S.resP.vacios?`<div class="msg">Quedan ${S.resP.vacios} puestos sin asignar por falta de socios.</div>`:''}
+  ${(S.resP.avisos||[]).map(t=>`<div class="msg">${esc(t)}</div>`).join('')}
+  ${S.resP.vacios?`<div class="msg">Quedan ${S.resP.vacios} puestos sin asignar por falta de socios${S.resP.resumen?`: hay ${S.resP.resumen.slots} puestos por sortear y solo ${S.resP.resumen.disp} socios disponibles (${S.resP.resumen.lista} en la lista, ${S.resP.resumen.post} excluidos por ser postores, ${S.resP.resumen.fin} en puestos de finca)`:''}.</div>`:''}
   <div class="cards">${S.resP.armadas.map(a=>`<div class="card"><h3>Armada ${a.armada}${a.prm?' <span class="tag" style="display:inline">♿ PRM</span>':''}<span>Postor: ${esc(a.postor.nombre)}</span></h3><table>${a.filas.map((f,i)=>`<tr class="${i==a.filas.length-1?'post':''}"><td>${i+1}</td><td>${f?esc(f.nombre)+' <small>('+esc(f.num)+')</small>':'<i style="color:#999">'+(a.prm&&i==0?'— libre (PRM) —':'— libre —')+'</i>'}${a.prm&&i==0?' <span class="tag">♿ PRM</span>':''}${(a.fin||[]).includes(i+1)?' <span class="tag">Finca</span>':''}${i==a.filas.length-1?' · postor':''}</td></tr>`).join('')}</table></div>`).join('')}</div>`:'';
   if(S.resP)$('#pdfP').onclick=()=>pdf('Sorteo de puestos',['Armada','Puesto','Nº socio','Socio'],
     S.resP.armadas.flatMap(a=>a.filas.map((f,i)=>[a.armada+(a.prm?' (PRM)':''),i+1,f?f.num:'',(f?f.nombre:'— libre —')+(a.prm&&i==0?' (PRM)':'')+((a.fin||[]).includes(i+1)?' (finca)':'')+(i==a.filas.length-1?' (postor)':'')])),'sorteo-puestos-'+S.nombre,r=>String(r[3]).endsWith('(postor)'));
@@ -240,13 +241,19 @@ function pintaPRM(){const el=$('#prmPanel');
   <div class="arm-grid">${ar.map(n=>`<div><label>Armada ${n}</label><select data-a="${n}"><option value="">Sortear</option>${ps.map(s=>`<option value="${esc(s.num)}" ${String(S.manual[n])===String(s.num)?'selected':''} ${usado(n,s.num)||(S.fincas||[]).some(f=>String(f.socio)===String(s.num))?'disabled':''}>${esc(s.num)} · ${esc(s.nombre)}</option>`).join('')}</select></div>`).join('')}</div></div>`;
   el.onchange=e=>{const a=e.target.dataset.a;if(!a)return;if(e.target.value)S.manual[a]=e.target.value;else delete S.manual[a];S.resP=null;guardar();pintaRes();};}
 
+/* ¿Es el mismo socio? Mismo nombre, o mismo nº y algún apellido/nombre en común */
+const norm=t=>String(t??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim();
+const palabras=t=>norm(t).split(' ').filter(w=>w.length>2);
+const mismo=(a,b)=>norm(a.nombre)===norm(b.nombre)||(String(a.num)===String(b.num)&&palabras(a.nombre).some(w=>palabras(b.nombre).includes(w)));
+const esPostor=s=>(S.resA||[]).some(r=>mismo(r.socio,s));
+
 /* Puestos de finca */
 function pintaFincas(){const el=$('#fincaPanel');
   if(!S.armadas.length){el.innerHTML='';return;}
   S.fincas=S.fincas||[];const prmA=i=>(S.prm||[])[i];
-  const post=new Set((S.resA||[]).map(r=>String(r.socio.num))),usados=new Set(S.fincas.map(f=>String(f.socio)));
+  const usados=new Set(S.fincas.map(f=>String(f.socio)));
   Object.values(S.manual||{}).forEach(v=>usados.add(String(v)));
-  const libres=S.socios.filter(s=>!usados.has(String(s.num))&&!post.has(String(s.num)));
+  const libres=S.socios.filter(s=>!usados.has(String(s.num))&&!esPostor(s));
   const valido=f=>{const p=S.armadas[f.armada-1];return !!p&&f.puesto>=(prmA(f.armada-1)?2:1)&&f.puesto<=p-1;};
   const quien=f=>{const s=S.socios.find(x=>String(x.num)===String(f.socio));return s?esc(s.num)+' · '+esc(s.nombre):esc(f.socio)+' <i>(ya no está en la lista)</i>';};
   const filas=S.fincas.map((f,i)=>({f,i})).sort((a,b)=>a.f.armada-b.f.armada||a.f.puesto-b.f.puesto);
@@ -272,13 +279,12 @@ function pintaFincas(){const el=$('#fincaPanel');
 $('#bSorP').onclick=()=>{
   if(!S.resA)return msg('#m3','Antes debes hacer el sorteo de armadas (paso 2).'),ir(2);
   if(!S.socios.length)return msg('#m3','Carga los socios de la montería para sortear los puestos.');
-  const postNums=new Set(S.resA.map(r=>String(r.socio.num)));
   const fin=S.fincas||[],finNums=new Set(fin.map(f=>String(f.socio))),fijoF={};
   for(const f of fin){const r=S.resA.find(x=>x.armada===+f.armada),s=S.socios.find(x=>String(x.num)===String(f.socio));
-    if(!r||!s||postNums.has(String(s.num))||f.puesto<(r.prm?2:1)||f.puesto>r.puestos-1||fijoF[f.armada+'-'+f.puesto])
+    if(!r||!s||esPostor(s)||f.puesto<(r.prm?2:1)||f.puesto>r.puestos-1||fijoF[f.armada+'-'+f.puesto])
       return msg('#m3','Hay puestos de finca que no son válidos (la armada, el puesto o el socio ya no existen, o el socio es postor). Revísalos en el panel de finca.');
     fijoF[f.armada+'-'+f.puesto]=s;}
-  const disp=S.socios.filter(s=>!postNums.has(String(s.num))&&!finNums.has(String(s.num)));
+  const disp=S.socios.filter(s=>!esPostor(s)&&!finNums.has(String(s.num)));
   const ps=disp.filter(s=>s.prm),man=S.manual||{},fijos={},usados=new Set();
   S.resA.forEach(r=>{if(!r.prm)return;const s=ps.find(x=>String(x.num)===String(man[r.armada]));if(s&&!usados.has(String(s.num))){fijos[r.armada]=s;usados.add(String(s.num));}});
   const prmLibres=azar(ps.filter(s=>!usados.has(String(s.num))));
@@ -292,7 +298,8 @@ $('#bSorP').onclick=()=>{
       else if(fijoF[r.armada+'-'+i]){filas.push(fijoF[r.armada+'-'+i]);fp.push(i);}
       else{const s=pool[k++]||null;if(!s)vacios++;filas.push(s);}}
     filas.push(r.socio);return {armada:r.armada,prm:r.prm,fin:fp,postor:r.socio,filas};});
-  S.resP={armadas,reserva:pool.slice(libres),vacios,vaciosPRM};msg('#m3','');guardar();pintaRes();};
+  const avisos=[];
+  S.resP={armadas,reserva:pool.slice(libres),vacios,vaciosPRM,avisos,resumen:{slots:libres,disp:pool.length,lista:S.socios.length,post:S.socios.filter(esPostor).length,fin:fin.length}};msg('#m3','');guardar();pintaRes();};
 
 /* Nube */
 async function listaNube(){if(!db)return;const v=$('#nube').value;const q=await db.collection('monterias').get();
