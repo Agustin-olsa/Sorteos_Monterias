@@ -82,6 +82,9 @@ tr:nth-child(even) td{background:#f9faf8}
 #pPrev{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:10px 0;font-size:.95rem;opacity:.9}
 .pmini{background:rgba(255,255,255,.14);border-radius:8px;padding:4px 10px}
 .pbar{display:flex;gap:12px;justify-content:center;padding:10px}
+body.lector #s1 .row,body.lector #armGrid,body.lector #bSig1,body.lector #s1>p.help,body.lector #bGuardar,body.lector #bBorrar,body.lector #bNueva,
+body.lector #uiPost,body.lector #bSorA,body.lector #m2,body.lector #uiSoc,body.lector #prmPanel,body.lector #fincaPanel,body.lector #bSorP,body.lector #m3,
+body.lector #s2>p.help,body.lector #s3>p.help,body.lector [data-lock]{display:none!important}
 </style>
 </head>
 <body>
@@ -106,6 +109,7 @@ tr:nth-child(even) td{background:#f9faf8}
 <main>
 <section id="s1" class="on">
 <h2>Datos de la montería</h2>
+<div class="msg ok" id="roBanner" style="display:none">Tienes acceso de solo lectura: puedes abrir las monterías guardadas, ver los resultados, usar el modo presentación y exportar el PDF.</div>
 <p class="help">Escribe el nombre, indica cuántas armadas habrá y el número de puestos de cada una.</p>
 <div class="bar"><select id="nube" style="width:auto;display:none"><option value="">Abrir montería guardada…</option></select><button class="btn alt" id="bBorrar" style="display:none">🗑 Borrar de la nube</button><button class="btn alt" id="bGuardar">☁ Guardar en la nube</button><button class="btn alt" id="bNueva">Nueva montería</button></div>
 <div class="row"><div style="flex:2"><label for="nombre">Nombre de la montería</label><input id="nombre" placeholder="Ej.: Cerro el Moro"></div>
@@ -135,7 +139,7 @@ tr:nth-child(even) td{background:#f9faf8}
 <button class="btn big" id="bSorP">🎲 Sorteo puestos</button>
 <div id="resP"></div>
 </section>
-<section id="s4"><h2>Usuarios</h2><p class="help">Aprueba a los socios que se han registrado. Mientras no estén aprobados no pueden ver ni modificar las monterías.</p><div id="listaU"></div><button class="btn alt" id="bRefU">Actualizar lista</button></section>
+<section id="s4"><h2>Usuarios</h2><p class="help">Aprueba a los socios que se han registrado. Al aprobarlos entran como Lector (solo ven los resultados); cámbialos a Editor para que puedan hacer sorteos. Mientras no estén aprobados no ven nada.</p><div id="listaU"></div><button class="btn alt" id="bRefU">Actualizar lista</button></section>
 </main>
 
 <script>
@@ -400,27 +404,29 @@ function vista(m){modo=m;const reg=m=='reg';
   $('#gSwap').textContent=reg?'Ya tengo cuenta · Entrar':'Primera vez · Crear cuenta';
   $('#gPass').autocomplete=reg?'new-password':'current-password';$('#gErr').textContent='';}
 $('#pLogo').src=LOGO;
-let regEnCurso=false;
+let regEnCurso=false,rol='editor';
+function aplicarRol(){document.body.classList.toggle('lector',rol=='lector');$('#roBanner').style.display=rol=='lector'?'':'none';}
 const abrir=n=>{gate.style.display='none';$('#pend').style.display='none';const s=$('#bSalir');s.style.display='';s.textContent='Cerrar sesión · '+n;if(db)listaNube().catch(()=>{});};
-const cerrar=()=>{gate.style.display='flex';$('#pend').style.display='none';$('#navU').style.display='none';$('#gPass').value=$('#gPass2').value='';$('#bSalir').style.display='none';
+const cerrar=()=>{gate.style.display='flex';$('#pend').style.display='none';$('#navU').style.display='none';rol='editor';aplicarRol();$('#gPass').value=$('#gPass2').value='';$('#bSalir').style.display='none';
   vista(!db&&!Object.keys(usuarios()).length?'reg':'login');};
 function pendiente(t){gate.style.display='none';$('#pend').style.display='flex';$('#pTxt').textContent=t;$('#bSalir').style.display='none';}
 async function comprobar(u,nombre){const n=nombre||u.displayName||u.email.split('@')[0];
   try{const ref=db.collection('usuarios').doc(u.uid);let d=await ref.get();
     if(!d.exists){await ref.set({nombre:n,aprobado:false,admin:false,creado:firebase.firestore.FieldValue.serverTimestamp()});d=await ref.get();}
-    const x=d.data();$('#navU').style.display=x.aprobado&&x.admin?'':'none';
-    if(x.aprobado)abrir(n);else pendiente('Tu cuenta «'+n+'» está pendiente de aprobación. Avisa al administrador de la agrupación y pulsa «Comprobar de nuevo».');
+    const x=d.data();rol=x.admin?'admin':(x.rol==='lector'?'lector':'editor');aplicarRol();$('#navU').style.display=x.aprobado&&x.admin?'':'none';
+    if(x.aprobado){abrir(n);$('#bSalir').textContent='Cerrar sesión · '+n+' ('+({admin:'administrador',editor:'editor',lector:'solo lectura'}[rol])+')';}else pendiente('Tu cuenta «'+n+'» está pendiente de aprobación. Avisa al administrador de la agrupación y pulsa «Comprobar de nuevo».');
   }catch(e){console.error(e);pendiente('No se pudo comprobar tu cuenta. Revisa que las reglas de Firestore estén publicadas y vuelve a intentarlo.');}}
 async function pintaUsuarios(){const el=$('#listaU');if(!db)return;el.textContent='Cargando…';
   try{const q=await db.collection('usuarios').get(),me=firebase.auth().currentUser.uid;
     const us=q.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(!!a.aprobado-!!b.aprobado)||String(a.nombre).localeCompare(String(b.nombre)));
-    el.innerHTML=`<table><tr><th>Usuario</th><th>Estado</th><th></th></tr>${us.map(u=>`<tr><td>${esc(u.nombre)}${u.admin?' <span class="tag">Admin</span>':''}</td><td>${u.aprobado?'Aprobado':'<b style="color:var(--warn)">Pendiente</b>'}</td><td>${u.id==me?'':`<button class="btn alt" style="padding:3px 10px;font-size:.8rem" data-u="${u.id}" data-a="${u.aprobado?0:1}">${u.aprobado?'Revocar':'Aprobar'}</button> <button class="btn alt" style="padding:3px 10px;font-size:.8rem" data-x="${u.id}">Eliminar</button>`}</td></tr>`).join('')}</table>`;
+    el.innerHTML=`<table><tr><th>Usuario</th><th>Rol</th><th>Estado</th><th></th></tr>${us.map(u=>`<tr><td>${esc(u.nombre)}${u.admin?' <span class="tag">Admin</span>':''}</td><td>${u.admin?'Admin':u.aprobado?`<select data-r="${u.id}" style="width:auto;padding:3px 6px"><option value="lector"${u.rol==='lector'?' selected':''}>Lector</option><option value="editor"${u.rol==='lector'?'':' selected'}>Editor</option></select>`:'—'}</td><td>${u.aprobado?'Aprobado':'<b style="color:var(--warn)">Pendiente</b>'}</td><td>${u.id==me?'':`<button class="btn alt" style="padding:3px 10px;font-size:.8rem" data-u="${u.id}" data-a="${u.aprobado?0:1}">${u.aprobado?'Revocar':'Aprobar'}</button> <button class="btn alt" style="padding:3px 10px;font-size:.8rem" data-x="${u.id}">Eliminar</button>`}</td></tr>`).join('')}</table>`;
   }catch(e){console.error(e);el.innerHTML='<div class="msg">No se pudo cargar la lista de usuarios.</div>';}}
 $('#listaU').onclick=async e=>{const t=e.target;try{
-  if(t.dataset.u){await db.collection('usuarios').doc(t.dataset.u).update({aprobado:t.dataset.a=='1'});pintaUsuarios();}
+  if(t.dataset.u){await db.collection('usuarios').doc(t.dataset.u).update(t.dataset.a=='1'?{aprobado:true,rol:'lector'}:{aprobado:false});pintaUsuarios();}
   else if(t.dataset.x&&confirm('¿Eliminar a este usuario de la lista? Dejará de tener acceso y tendrá que volver a ser aprobado.')){await db.collection('usuarios').doc(t.dataset.x).delete();pintaUsuarios();}
 }catch(err){console.error(err);}};
 $('#bRefU').onclick=pintaUsuarios;
+$('#listaU').onchange=async e=>{const t=e.target;if(!t.dataset.r)return;try{await db.collection('usuarios').doc(t.dataset.r).update({rol:t.value});}catch(err){console.error(err);pintaUsuarios();}};
 if(db){$('#bPendSalir').onclick=()=>firebase.auth().signOut();$('#bPendRe').onclick=()=>{const u=firebase.auth().currentUser;if(u)comprobar(u);};
   firebase.auth().onAuthStateChanged(u=>{if(!u)cerrar();else if(!regEnCurso)comprobar(u);});}
 else{const u=sessionStorage.getItem('acceso'),us=usuarios();u&&us[u]?abrir(us[u].nombre):cerrar();}
